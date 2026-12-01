@@ -1,5 +1,5 @@
 import { VOICES } from '@/scenarios/types';
-import { curlyQuotes } from './prompt';
+import { quotableLine } from './prompt';
 
 export type Voice = (typeof VOICES)[number];
 
@@ -16,11 +16,11 @@ export function isVoice(value: string): value is Voice {
 }
 
 /**
- * The line to speak: the opening line as typed, tidied, or the stock line if there is none. Straight
- * double quotes become curly ones (`curlyQuotes`), as in the call's own prompt.
+ * The line to speak: the opening line made quotable as in the call's own prompt (`quotableLine`),
+ * or the stock line if there is none.
  */
 export function sampleLine(openingLine: string | null | undefined): string {
-  const line = curlyQuotes((openingLine ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_LINE));
+  const line = quotableLine((openingLine ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_LINE));
   return line || SAMPLE_LINE;
 }
 

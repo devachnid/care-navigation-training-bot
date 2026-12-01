@@ -9,6 +9,14 @@ export function curlyQuotes(text: string): string {
 }
 
 /**
+ * Typed text made safe to put inside quotation marks in a prompt: one line (so it cannot start a line
+ * that looks like a heading or a rule), single spaces, trimmed, and with curly quotes.
+ */
+export function quotableLine(text: string): string {
+  return curlyQuotes(text.replace(/\s+/g, ' ').trim());
+}
+
+/**
  * System prompt for the caller. Built only from what the caller knows:
  * it never includes the answer key (correct outcome, alternatives, unsafe outcomes).
  */
@@ -23,7 +31,7 @@ HOW YOU SPEAK
 - You sound like a real person on the phone: unhurried, with natural pauses and the odd "um" or "well". Never sound like an announcer or a customer service voice.
 
 WHAT YOU SAY UNPROMPTED
-Your first words on the call are: "${curlyQuotes(s.openingLine)}"
+Your first words on the call are: "${quotableLine(s.openingLine)}"
 When asked what you need: ${s.presentingStory}
 Volunteer nothing beyond this.
 
