@@ -5,6 +5,7 @@ import { listMyProgress } from '@/sessions/progress-dal';
 import { can } from '@/policy/can';
 import { Button, EmptyState, PageHeader } from '@/ui';
 import { requireAbility } from '@/app/_lib/guard';
+import { parseCallFilters } from './call-filters';
 import { ScenarioList } from './scenario-list';
 
 export const metadata: Metadata = { title: 'Choose a call' };
@@ -23,8 +24,9 @@ function draftNote(opts: { manages: boolean; approves: boolean; draftsAllowed: b
   return `No clinician has approved this scenario yet. ${who}${opts.approves ? ' You can approve it on the Scenarios page.' : ''}`;
 }
 
-export default async function HomePage() {
+export default async function HomePage(props: PageProps<'/'>) {
   const actor = await requireAbility('calls.take');
+  const filters = parseCallFilters(await props.searchParams);
   const manages = can(actor, 'scenarios.manage');
   const [scenarios, progress, draftsAllowed] = await Promise.all([
     listVisibleScenarios(actor),
@@ -49,7 +51,7 @@ export default async function HomePage() {
         lead="The caller is simulated. Do not use real patient information. Put your headset on before you start."
       />
       {cards.length > 0 ? (
-        <ScenarioList scenarios={cards} draftNote={note} />
+        <ScenarioList scenarios={cards} draftNote={note} initialFilters={filters} />
       ) : manages ? (
         <EmptyState
           title="Your practice has no scenarios to call yet"

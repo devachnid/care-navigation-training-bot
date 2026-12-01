@@ -39,3 +39,40 @@
 .start {
   margin: 0;
 }
+
+.filters {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-4) var(--space-5);
+  border: 2px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.filtersHeading {
+  margin: 0;
+  font-size: var(--text-m);
+}
+
+.filterFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-5);
+}
+
+.filterFields > * {
+  flex: 1 1 14rem;
+}
+
+.filterSummary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+
+.filterCount {
+  margin: 0;
+  font-weight: bold;
+}
