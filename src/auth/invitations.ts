@@ -103,14 +103,30 @@ export async function createManagerInvitation(
   actor: Actor,
   practiceId: string,
   input: { email: string; name: string; canApproveScenarios?: boolean },
-): Promise<Result<InvitationLink>> {
+): Promise<Result<InvitationLink & { practiceName: string }>> {
   assertCan(actor, 'platform.admin');
   if (!isUuid(practiceId)) return fail('not_found', 'That practice could not be found.');
-  const [p] = await getDb().select({ id: practices.id }).from(practices).where(eq(practices.id, practiceId));
+  const [p] = await getDb().select({ id: practices.id, name: practices.name }).from(practices).where(eq(practices.id, practiceId));
   if (!p) return fail('not_found', 'That practice could not be found.');
-    // A manager cannot make themselves an approver, so a practice whose only manager is its clinician
+  // A manager cannot make themselves an approver, so a practice whose only manager is its clinician
   // needs the permission granted here, by the platform admin.
-  return inviteInto(practiceId, actor, { ...input, role: 'manager', canApproveScenarios: input.canApproveScenarios === true });
+  const made = await inviteInto(practiceId, actor, { ...input, role: 'manager', canApproveScenarios: input.canApproveScenarios === true });
+  return made.ok ? { ...made, practiceName: p.name } : made;
+}
+
+/**
+ * Records that an invitation just made was also emailed to the person, so the practice's "Recent
+ * changes" shows it. Only the person who made the invitation can record it, and only while it can
+ * still be used.
+ */
+export async function recordInvitationEmailed(actor: Actor, invitationId: string): Promise<void> {
+  if (!isUuid(invitationId)) return;
+  const [inv] = await getDb()
+    .select({ practiceId: invitations.practiceId, email: invitations.email })
+    .from(invitations)
+    .where(and(eq(invitations.id, invitationId), eq(invitations.kind, 'invite'), eq(invitations.createdBy, actor.userId), usable(new Date())));
+  if (!inv) return;
+  await audit(actor, 'invitation.emailed', { type: 'invitation', id: invitationId, practiceId: inv.practiceId }, { email: inv.email });
 }
 
 export type PendingInvitation = {

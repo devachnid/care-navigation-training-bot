@@ -59,6 +59,7 @@ Point `DATABASE_URL` in `.env.local` at the preview branch and run as above. The
 | `AI_GATEWAY_API_KEY` | From `.env.local`. Voice test only. |
 | `PLAYWRIGHT_CHROMIUM_PATH` | Optional. Path of a Chromium to use instead of the one `npx playwright install chromium` fetched. Leave it unset on a normal machine. |
 | `CRON_SECRET` | From `.env.local`, 20 or more characters, and the same value the app is started with. Read at run time, never written in a file. Used to call `/api/cron/retention` (journey 11); journey 4 checks the route refuses everything without it. |
+| `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` | Leave unset in `.env.local` for this suite. With invitation email on, the invite forms say "Make the invitation" instead of "Make an invitation link", and every test invitation would be emailed (to `example.com` addresses). |
 | `E2E_DAILY_CALL_LIMIT` | Optional. The daily call limit for the server this config starts (`DAILY_CALL_LIMIT`). Default 3. Journey 12 makes exactly that many calls as one person; no other journey makes more than one a day as any person. If you reuse a server that is already running, it must have been started with the same limit. |
 | `E2E_PORT` | Optional. Port for the app. Default 3232. |
 | `E2E_WORKERS` | Optional. Spec files run at once. Default 4. |

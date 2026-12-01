@@ -20,7 +20,7 @@ export default async function NewScenarioPage() {
         lead="A new scenario starts as a draft. You can try it straight away; staff see it once a clinician has approved it."
       />
       <Section title="The scenario" description="Only managers and clinicians can see the answer key.">
-        <ScenarioForm initialValues={{ voice: 'coral' }} approved={false} />
+        <ScenarioForm initialValues={{ voice: 'coral' }} approved={false} voiceModel={process.env.REALTIME_MODEL || 'openai/gpt-realtime-2.1'} />
       </Section>
     </>
   );

@@ -29,8 +29,8 @@ If you do not want yourself to be a manager of the first practice, the first man
 
 1. Sign in as the service administrator and open **Admin**.
 2. Under **Add a practice**, enter the practice name (2 to 120 characters) and save. The practice starts with every active library scenario copied in as a draft. Nobody can sign in to it yet.
-3. Open the practice from the list. Under **Invite a manager**, enter the manager's name and work email, tick the clinician box if this manager will also approve scenarios, and make the link.
-4. The link (`/invite/<token>`) is shown once, on that page only. Copy it and send it to the manager by whatever channel you trust. It works once and lasts 7 days. It is listed under **Waiting to join** until used, where you can cancel it.
+3. Open the practice from the list. Under **Invite a manager**, enter the manager's name and work email, tick the clinician box if this manager will also approve scenarios, and make the link. If invitation email is set up (section 7a), **Email the invitation link to them** is ticked: the link is emailed to the manager as well.
+4. The link (`/invite/<token>`) is shown once, on that page only. If it was not emailed, or the page says the email could not be sent, copy it and send it to the manager by whatever channel you trust. It works once and lasts 7 days. It is listed under **Waiting to join** until used, where you can cancel it.
 5. The manager opens the link, ticks that they have read the privacy notice, chooses a password and is signed in to their practice. If that email address already has an account on the service, they are asked for that account's current password instead, which is never changed.
 
 If you lose the link before sending it, cancel the invitation and make a new one. Making a new invitation for the same email and practice cancels the earlier one.
@@ -39,7 +39,7 @@ If you lose the link before sending it, cancel the invitation and make a new one
 
 Tell the manager these steps. All are on their own pages after sign-in.
 
-1. **Invite staff.** Team, then **Invite someone**. Enter name, email, role (trainee or manager), and whether the person can approve scenarios. The app shows a one-time link (7 days). The manager passes it on. A person who is already in the practice cannot be invited again.
+1. **Invite staff.** Team, then **Invite someone**. Enter name, email, role (trainee or manager), and whether the person can approve scenarios. The app shows a one-time link (7 days). If invitation email is set up (section 7a) it also emails the link to the person, unless the manager unticks **Email the invitation link to them**; otherwise the manager passes it on. A person who is already in the practice cannot be invited again.
 2. **Give a clinician the approve permission.** A scenario can only be approved by someone with the "can approve scenarios" permission, who should be a clinician checking against the practice's protocols. Set it when inviting, or on the Team page open the person and use **Approving scenarios**. A manager cannot give the permission to themselves: another manager must. If the practice's only manager is also its clinician, the permission is given when their account is made: tick "I am a clinician and will approve scenarios" at first-run setup, or "This manager is a clinician who will approve scenarios" when the service administrator invites them. The Scenarios page says who can approve and warns if nobody can.
 3. **Get scenarios approved.** On Scenarios, the clinician opens each scenario, reads the answer key, tries the call, then ticks that they have checked it against the practice's protocols and approves. Approval is for exactly that version: any later edit makes the scenario a draft again. Managers and approvers can always try drafts; other staff see only approved scenarios.
 4. **Optionally allow drafts.** Settings, **Let staff practise on draft scenarios**. Staff then see unapproved scenarios, with a notice on the call and the debrief saying so. Leave it off until the practice is content.
@@ -123,6 +123,29 @@ If `CRON_SECRET` is missing or shorter than 20 characters the job refuses to run
 
 If a key may have leaked, revoke it first and accept a short outage.
 
+**`SMTP_PASSWORD`** (the Mailjet secret key). Create a new API key pair in Mailjet, set `SMTP_USER` and `SMTP_PASSWORD` to it for Production and Preview, redeploy, send yourself a test invitation (section 7a), then delete the old key pair in Mailjet.
+
+## 7a. Invitation emails (Mailjet)
+
+Optional. Without it, managers copy each invitation link and pass it on themselves, as before. With it, the invite forms offer **Email the invitation link to them** (ticked to start with) and the link is emailed through the Mailjet SMTP relay. The manager still sees the link once, in case the email does not arrive. Password reset links are never emailed.
+
+1. In Mailjet, add and verify the sender address or, better, the whole sending domain (SPF and DKIM records), so the emails are not marked as spam. Use an address on the practice's or organisation's own domain.
+2. In Mailjet, open **API Key Management** and copy the API key and the secret key.
+3. Set these in Vercel for Production (and Preview, with care: preview deployments would then email real people) and redeploy:
+
+   | Name | Value |
+   |---|---|
+   | `SMTP_USER` | the Mailjet API key |
+   | `SMTP_PASSWORD` | the Mailjet secret key |
+   | `EMAIL_FROM` | the verified sender, for example `Care Navigation Call Practice <training@your-practice.example>` |
+   | `APP_URL` | the site's own address, for example `https://calls.your-practice.example`. Optional on Vercel: production then uses the project's production domain and a preview its branch address. |
+   | `SMTP_HOST`, `SMTP_PORT` | leave unset for Mailjet (`in-v3.mailjet.com`, port 587 with STARTTLS required). Port 465 uses TLS from the start. |
+
+   Email is switched on only when `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` and a site address are all present. The privacy notice then names Mailjet as a processor.
+4. Invite yourself (a second address) from the Team page. Check the email arrives, the link opens `/invite/...` on the right site, and Settings, **Recent changes** says "Emailed the invitation to ...".
+
+If sending fails the invitation is still made, the page says the email could not be sent and shows the link to pass on by hand, and the function log has `Invitation email failed` with the SMTP error code (never the link). Check the keys, that the sender is verified in Mailjet, and Mailjet's own sending log.
+
 ## 8. Controlling cost
 
 Voice calls are the expensive part. The app limits them as follows. All are enforced on the server except the first.
@@ -133,6 +156,7 @@ Voice calls are the expensive part. The app limits them as follows. All are enfo
 | Calls started per person per day | 25 (`DAILY_CALL_LIMIT`) | Per person across all practices, on the London calendar day. Counts calls started whether or not they connected. |
 | Voice tokens per call | 3 (the first connection and two reconnections), each valid for 60 seconds | None for a call that has ended or was created over an hour ago. |
 | Debrief attempts per call | 3 (the automatic one and two retries) | Each is a text-model call. |
+| Voice samples in the scenario editor | 30 per person per hour, each token valid for 60 seconds | Managers and approvers only. A sample is a few seconds of the voice model saying the opening line. The page closes the connection when the line has played, or after 30 seconds. |
 | Transcript size | 400 turns, 4,000 characters a turn, 60,000 in all, and no more than 30 characters a second of connected time plus 600 | Stops absurd transcripts reaching the debrief model; does not stop spending on the voice side. |
 
 What the limits do not cover:

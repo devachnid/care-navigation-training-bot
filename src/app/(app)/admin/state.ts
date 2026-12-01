@@ -11,6 +11,10 @@ export type OneTimeLink = {
   name: string;
   /** ISO time the link stops working. */
   expiresAt: string;
+  /** Set when the invitation was also emailed: the address it went to. */
+  emailedTo?: string;
+  /** Set when emailing was asked for but did not work. */
+  emailFailed?: boolean;
 };
 
 export type LinkFormState = FormState & { link?: OneTimeLink };

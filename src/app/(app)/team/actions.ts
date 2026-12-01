@@ -1,7 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { createInvitation, createResetLink, revokeInvitation } from '@/auth/invitations';
+import { normaliseEmail } from '@/auth/email';
+import { createInvitation, createResetLink, recordInvitationEmailed, revokeInvitation } from '@/auth/invitations';
+import { emailEnabled, sendInvitationEmail } from '@/email/send';
 import { changeMemberRole, deactivateMember, reactivateMember, setMemberApprover } from '@/practices/dal';
 import type { MemberActor } from '@/policy/actor';
 import type { Result } from '@/policy/result';
@@ -9,15 +11,20 @@ import { failed, text, type FormState } from '@/app/_lib/form';
 import { requireAbility } from '@/app/_lib/guard';
 import type { LinkState } from './state';
 
-const INVITE_FIELDS = ['name', 'email', 'role', 'canApprove'] as const;
+const INVITE_FIELDS = ['name', 'email', 'role', 'canApprove', 'sendEmail'] as const;
 
-/** "Invite someone". The one-time link comes back in the state; nothing is stored or put in a URL. */
+/**
+ * "Invite someone". The one-time link comes back in the state; nothing is stored or put in a URL.
+ * When email is set up and the manager leaves "Email the link" ticked, the link is also emailed to the
+ * person. The manager still sees it, so they can pass it on another way if the email does not arrive.
+ */
 export async function inviteAction(_prev: LinkState, formData: FormData): Promise<LinkState> {
   const actor = await requireAbility('team.manage');
   const name = text(formData, 'name').trim();
   const email = text(formData, 'email').trim();
   const role = text(formData, 'role');
   const canApprove = formData.get('canApprove') === 'on';
+  const wantsEmail = formData.get('sendEmail') === 'on';
 
   const errors: Record<string, string> = {};
   if (!name) errors.name = 'Enter their name.';
@@ -33,12 +40,27 @@ export async function inviteAction(_prev: LinkState, formData: FormData): Promis
     return failed(formData, INVITE_FIELDS, { message: result.error });
   }
 
+  const link = { token: result.token, expiresAt: result.expiresAt.toISOString(), name };
+  if (wantsEmail && emailEnabled()) {
+    const to = normaliseEmail(email);
+    const sent = await sendInvitationEmail({
+      to,
+      token: result.token,
+      expiresAt: result.expiresAt,
+      name,
+      practiceName: actor.membership.practiceName,
+      inviterName: actor.name,
+      role: role as 'trainee' | 'manager',
+    });
+    if (sent.ok) await recordInvitationEmailed(actor, result.invitationId);
+    revalidatePath('/team');
+    return sent.ok
+      ? { success: true, message: `Invitation emailed to ${name}.`, link: { ...link, emailedTo: to } }
+      : { success: true, message: `Invitation ready for ${name}, but the email could not be sent.`, link: { ...link, emailFailed: true } };
+  }
+
   revalidatePath('/team');
-  return {
-    success: true,
-    message: `Invitation ready for ${name}.`,
-    link: { token: result.token, expiresAt: result.expiresAt.toISOString(), name },
-  };
+  return { success: true, message: `Invitation ready for ${name}.`, link };
 }
 
 /** Cancels an invitation or reset link made in this practice. */

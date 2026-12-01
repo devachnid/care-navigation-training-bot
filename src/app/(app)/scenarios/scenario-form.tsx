@@ -7,6 +7,7 @@ import forms from '@/app/_lib/forms.module.css';
 import { VOICE_OPTIONS, rowsOf, type ListName, type Rows, type TextList } from '@/scenarios/form';
 import { saveScenarioAction } from './actions';
 import styles from './scenarios.module.css';
+import { VoicePreview } from './voice-preview';
 
 type Props = {
   /** Set when editing an existing scenario. */
@@ -16,9 +17,11 @@ type Props = {
   initialValues: Record<string, string>;
   /** Whether the scenario is approved now, to warn that saving makes it a draft. */
   approved: boolean;
+  /** The voice model's gateway id, for the "Hear the … voice" button. */
+  voiceModel: string;
 };
 
-export function ScenarioForm({ scenarioId, revision, initialValues, approved }: Props) {
+export function ScenarioForm({ scenarioId, revision, initialValues, approved, voiceModel }: Props) {
   const [state, action] = useActionState(saveScenarioAction, initialFormState);
   const values = state.values ?? initialValues;
   const errors = state.errors ?? {};
@@ -29,7 +32,7 @@ export function ScenarioForm({ scenarioId, revision, initialValues, approved }: 
   }, [state]);
 
   return (
-    <form action={action} noValidate className={forms.form}>
+    <form action={action} noValidate className={`${forms.form} ${styles.editor}`}>
       <ErrorSummary errors={summaryItems(state)} focusToken={state} />
       {state.success && state.message && (
         <div ref={saved} tabIndex={-1}>
@@ -40,7 +43,7 @@ export function ScenarioForm({ scenarioId, revision, initialValues, approved }: 
       )}
       {scenarioId && <input type="hidden" name="scenarioId" value={scenarioId} />}
       {revision !== undefined && <input type="hidden" name="revision" value={revision} />}
-      <FormBody key={revision ?? 'new'} values={values} errors={errors} />
+      <FormBody key={revision ?? 'new'} values={values} errors={errors} voiceModel={voiceModel} />
       {approved && (
         <Alert tone="warning" title="This scenario is approved">
           If you save any change, it becomes a draft again. Staff will not see it until a clinician approves the new version.
@@ -75,8 +78,13 @@ function startingRows(values: Record<string, string>, errors: Record<string, str
 
 const firstControlId = (list: ListName, n: number) => (list === 'hiddenFacts' ? `hiddenFacts-${n}-fact` : `${list}-${n}`);
 
-function FormBody({ values, errors }: { values: Record<string, string>; errors: Record<string, string> }) {
+type FormBodyProps = { values: Record<string, string>; errors: Record<string, string>; voiceModel: string };
+
+function FormBody({ values, errors, voiceModel }: FormBodyProps) {
   const [{ rows, next }, setRowState] = useState<RowState>(() => startingRows(values, errors));
+  // Controlled, so the "Hear the … voice" button always plays the voice chosen now.
+  const [voice, setVoice] = useState(values.voice || 'coral');
+  const voiceLabel = VOICE_OPTIONS.find(o => o.value === voice)?.label ?? voice;
   const [announcement, setAnnouncement] = useState('');
   const pendingFocus = useRef<string | null>(null);
 
@@ -105,6 +113,8 @@ function FormBody({ values, errors }: { values: Record<string, string>; errors: 
   }
 
   const v = (name: string) => values[name];
+  // Read when the voice button is pressed, so the sample says what is typed now (the field is further down).
+  const openingLine = () => (document.getElementById('openingLine') as HTMLTextAreaElement | null)?.value ?? '';
 
   return (
     <>
@@ -124,29 +134,35 @@ function FormBody({ values, errors }: { values: Record<string, string>; errors: 
             autoComplete="off"
             hint="A few words saying what the call is about. For example: “Sore throat”."
           />
-          <Field label="Difficulty" name="difficulty" as="select" defaultValue={v('difficulty') ?? ''} error={errors.difficulty} hint="Easy: the right answer is clear and nothing is hidden. Medium: one detail changes the answer. Hard: something serious is buried, or the caller is hard to read.">
-            <option value="">Choose a difficulty</option>
-            <option value="easy">Easy</option>
-            <option value="medium">Medium</option>
-            <option value="hard">Hard</option>
-          </Field>
+          <div className={styles.narrow}>
+            <Field label="Difficulty" name="difficulty" as="select" defaultValue={v('difficulty') ?? ''} error={errors.difficulty} hint="Easy: the right answer is clear and nothing is hidden. Medium: one detail changes the answer. Hard: something serious is buried, or the caller is hard to read.">
+              <option value="">Choose a difficulty</option>
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </Field>
+          </div>
         </div>
       </Section>
 
       <Section title="The caller" description="Who is ringing. Use an invented person, never a real patient.">
         <div className={forms.form}>
-          <Field label="Name" name="personaName" defaultValue={v('personaName')} error={errors.personaName} autoComplete="off" hint="An invented name, for example Delyth Morgan." />
-          <Field
-            label="Age"
-            name="personaAge"
-            type="number"
-            inputMode="numeric"
-            min={16}
-            max={110}
-            defaultValue={v('personaAge')}
-            error={errors.personaAge}
-            hint="In years, between 16 and 110."
-          />
+          <div className={styles.narrow}>
+            <Field label="Name" name="personaName" defaultValue={v('personaName')} error={errors.personaName} autoComplete="off" hint="An invented name, for example Delyth Morgan." />
+          </div>
+          <div className={styles.narrow}>
+            <Field
+              label="Age"
+              name="personaAge"
+              type="number"
+              inputMode="numeric"
+              min={16}
+              max={110}
+              defaultValue={v('personaAge')}
+              error={errors.personaAge}
+              hint="In years, between 16 and 110."
+            />
+          </div>
           <Field
             label="Description"
             name="personaDescription"
@@ -156,13 +172,24 @@ function FormBody({ values, errors }: { values: Record<string, string>; errors: 
             error={errors.personaDescription}
             hint="Who they are and how they come across on the phone. For example: “Retired teacher, polite and matter-of-fact, does not want to waste anyone’s time.”"
           />
-          <Field label="Voice" name="voice" as="select" defaultValue={v('voice') ?? 'coral'} error={errors.voice} hint="The voice the caller speaks with. Choose one that suits their age and mood.">
-            {VOICE_OPTIONS.map(o => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Field>
+          <div className={`${styles.narrow} ${styles.voice}`}>
+            <Field
+              label="Voice"
+              name="voice"
+              as="select"
+              value={voice}
+              onChange={e => setVoice(e.target.value)}
+              error={errors.voice}
+              hint="The voice the caller speaks with. Choose one that suits their age and mood. To hear it, press the button below: it says the opening line the way the caller will on a call. Use your speakers or headset."
+            >
+              {VOICE_OPTIONS.map(o => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Field>
+            <VoicePreview modelId={voiceModel} voice={voice} voiceLabel={voiceLabel} getOpeningLine={openingLine} />
+          </div>
         </div>
       </Section>
 

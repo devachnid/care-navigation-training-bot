@@ -11,8 +11,12 @@ export const EMAIL_LIMIT = 100;
 export const IP_LIMIT = 30;
 /** Wrong setup codes, under one fixed key. */
 export const SETUP_LIMIT = 5;
+/** Voice samples played from the scenario editor, per person per hour. Each one costs a little on the AI Gateway. */
+export const VOICE_PREVIEW_LIMIT = 30;
+export const VOICE_PREVIEW_WINDOW_MS = 60 * 60_000;
 
-type Key = { key: string; limit: number };
+/** `windowMs` defaults to the 15-minute sign-in window. */
+type Key = { key: string; limit: number; windowMs?: number };
 
 const pairKey = (email: string, ip: string | null) => `pair:${email}|${ip ?? ''}`;
 
@@ -33,10 +37,10 @@ function signInKeys(email: string, ip: string | null): Key[] {
  */
 async function countAttempt(keys: Key[], now: Date): Promise<boolean> {
   const db = getDb();
-  const cutoff = new Date(now.getTime() - THROTTLE_WINDOW_MS);
-  const expired = sql`${authThrottle.windowStartedAt} <= ${cutoff.toISOString()}::timestamptz`;
   let allowed = true;
-  for (const { key, limit } of keys) {
+  for (const { key, limit, windowMs = THROTTLE_WINDOW_MS } of keys) {
+    const cutoff = new Date(now.getTime() - windowMs);
+    const expired = sql`${authThrottle.windowStartedAt} <= ${cutoff.toISOString()}::timestamptz`;
     const [row] = await db
       .insert(authThrottle)
       .values({ key, count: 1, windowStartedAt: now })
@@ -79,4 +83,12 @@ export async function recordSuccessfulSignIn(email: string, ip: string | null): 
 /** Call before checking a setup code. False means refuse. */
 export async function countSetupAttempt(now = new Date()): Promise<boolean> {
   return countAttempt([{ key: 'setup', limit: SETUP_LIMIT }], now);
+}
+
+/**
+ * Call before minting a token for a voice sample in the scenario editor. False means refuse: the
+ * person has played their hourly allowance. Keyed by account, so it holds across browsers and devices.
+ */
+export async function countVoicePreview(userId: string, now = new Date()): Promise<boolean> {
+  return countAttempt([{ key: `voice-preview:${userId}`, limit: VOICE_PREVIEW_LIMIT, windowMs: VOICE_PREVIEW_WINDOW_MS }], now);
 }

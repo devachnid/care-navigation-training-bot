@@ -73,3 +73,33 @@
   margin: 0;
   font-weight: bold;
 }
+
+/*
+ * The scenario editor: its fields use the full width of the page, so long story text and answer-key
+ * rows are easy to read. Short fields (name, age, difficulty, voice) stay at the usual width.
+ */
+.editor {
+  --field-width: none;
+}
+
+.narrow {
+  --field-width: 36rem;
+}
+
+.voice {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.preview {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.previewStatus {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+}

@@ -26,6 +26,7 @@ describe('describeAudit', () => {
     ],
     ['member.invited', { subjectName: 'Siobhan Kearney', detail: { role: 'trainee', email: 's@example.com' } }, 'Invited Siobhan Kearney as a trainee'],
     ['member.invited', { detail: { role: 'manager', email: 's@example.com' } }, 'Invited s@example.com as a manager'],
+    ['invitation.emailed', { subjectName: 'Siobhan Kearney', detail: { email: 's@example.com' } }, 'Emailed the invitation to Siobhan Kearney'],
     ['invitation.revoked', { subjectName: 'Siobhan Kearney', detail: { kind: 'invite' } }, 'Cancelled the invitation for Siobhan Kearney'],
     ['invitation.revoked', { subjectName: 'Siobhan Kearney', detail: { kind: 'reset' } }, 'Cancelled the password reset link for Siobhan Kearney'],
     ['invitation.accepted', { detail: { role: 'trainee' } }, 'Accepted the invitation and joined as a trainee'],

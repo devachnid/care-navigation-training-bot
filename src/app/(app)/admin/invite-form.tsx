@@ -11,7 +11,8 @@ import type { LinkFormState } from './state';
 const ORDER = ['name', 'email'];
 const initial: LinkFormState = {};
 
-export function InviteForm({ practiceId }: { practiceId: string }) {
+/** `canEmail`: email is set up on this service, so offer to email the link (ticked to start with). */
+export function InviteForm({ practiceId, canEmail }: { practiceId: string; canEmail: boolean }) {
   const [state, action] = useActionState(inviteManagerAction, initial);
   const e = state.errors ?? {};
   return (
@@ -31,8 +32,19 @@ export function InviteForm({ practiceId }: { practiceId: string }) {
         hint="A manager cannot give themselves this later. Tick it if this person is the practice's only manager and its clinician."
         defaultChecked={state.values?.canApprove === 'on'}
       />
+      {canEmail && (
+        <Checkbox
+          name="sendEmail"
+          label="Email the invitation link to them"
+          hint="You will still see the link, in case you need to pass it on another way."
+          // Ticked for each new invitation; after a refused one, as it was left.
+          defaultChecked={state.values ? state.values.sendEmail === 'on' : true}
+        />
+      )}
       <div className={forms.actions}>
-        <SubmitButton pendingLabel="Making the link…">Make an invitation link</SubmitButton>
+        <SubmitButton pendingLabel={canEmail ? 'Making the invitation…' : 'Making the link…'}>
+          {canEmail ? 'Make the invitation' : 'Make an invitation link'}
+        </SubmitButton>
       </div>
     </form>
   );
