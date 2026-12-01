@@ -6,8 +6,11 @@ import {
   PAIR_LIMIT,
   SETUP_LIMIT,
   THROTTLE_WINDOW_MS,
+  VOICE_PREVIEW_LIMIT,
+  VOICE_PREVIEW_WINDOW_MS,
   countSetupAttempt,
   countSignInAttempt,
+  countVoicePreview,
   recordSuccessfulSignIn,
 } from './throttle';
 
@@ -101,5 +104,25 @@ describe('setup throttle', () => {
     for (let i = 0; i < SETUP_LIMIT + 1; i++) allowed.push(await countSetupAttempt(at(i)));
     expect(allowed).toEqual([...Array(SETUP_LIMIT).fill(true), false]);
     expect(await countSetupAttempt(at(THROTTLE_WINDOW_MS + 10))).toBe(true);
+  });
+});
+
+describe('voice sample allowance', () => {
+  const userA = '00000000-0000-4000-8000-00000000000a';
+  const userB = '00000000-0000-4000-8000-00000000000b';
+
+  it('allows 30 samples per person per hour, then refuses until the hour is up', async () => {
+    const allowed: boolean[] = [];
+    for (let i = 0; i < VOICE_PREVIEW_LIMIT + 1; i++) allowed.push(await countVoicePreview(userA, at(i)));
+    expect(allowed).toEqual([...Array(VOICE_PREVIEW_LIMIT).fill(true), false]);
+    // Still refused after the 15-minute sign-in window: this one lasts an hour.
+    expect(await countVoicePreview(userA, at(THROTTLE_WINDOW_MS + 10))).toBe(false);
+    expect(await countVoicePreview(userA, at(VOICE_PREVIEW_WINDOW_MS + 10))).toBe(true);
+  });
+
+  it('is counted per person', async () => {
+    for (let i = 0; i < VOICE_PREVIEW_LIMIT; i++) await countVoicePreview(userB, at(i));
+    expect(await countVoicePreview(userB, at(100))).toBe(false);
+    expect(await countVoicePreview('00000000-0000-4000-8000-00000000000c', at(100))).toBe(true);
   });
 });

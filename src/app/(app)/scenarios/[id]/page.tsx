@@ -134,6 +134,7 @@ export default async function ScenarioPage(props: PageProps<'/scenarios/[id]'>) 
           revision={scenario.revision}
           initialValues={valuesFromContent(scenario)}
           approved={scenario.approved}
+          voiceModel={process.env.REALTIME_MODEL || 'openai/gpt-realtime-2.1'}
         />
       </Section>
     </>
