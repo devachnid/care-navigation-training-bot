@@ -2,11 +2,25 @@ import 'server-only';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { formatDateTime } from '@/app/_lib/dates';
 import { invitationEmail, type InvitationEmailInput } from './invitation';
-import { emailSettingsFrom, type EmailEnv, type EmailSettings } from './settings';
+import { emailSettingsFrom, emailSettingsProblem, type EmailEnv, type EmailSettings } from './settings';
 
-/** The settings from this server's environment, or null when email is not set up. */
+let warned = false;
+
+/**
+ * The settings from this server's environment, or null when email is not set up. When the relay
+ * login is set but something else is missing or unreadable, says why in the server log, once.
+ */
 export function emailSettings(): EmailSettings | null {
-  return emailSettingsFrom(process.env as EmailEnv);
+  const env = process.env as EmailEnv;
+  const settings = emailSettingsFrom(env);
+  if (!settings && !warned) {
+    const problem = emailSettingsProblem(env);
+    if (problem) {
+      warned = true;
+      console.warn(`Invitation email is switched off: ${problem}`);
+    }
+  }
+  return settings;
 }
 
 /** True when invitations can be emailed. Pages use it to offer the choice and to word their help. */

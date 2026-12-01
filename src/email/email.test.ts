@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { invitationEmail, escapeHtml } from './invitation';
-import { MAILJET_SMTP_HOST, appUrlFrom, emailSettingsFrom } from './settings';
+import { MAILJET_SMTP_HOST, appUrlFrom, emailSettingsFrom, emailSettingsProblem, senderFrom } from './settings';
 
 const mailjet = { SMTP_USER: 'api-key', SMTP_PASSWORD: 'secret-key', EMAIL_FROM: 'Practice <practice@example.org>', APP_URL: 'https://calls.example.org/' };
 
@@ -85,5 +85,57 @@ describe('invitation email', () => {
 
   it('escapeHtml covers the five characters that matter', () => {
     expect(escapeHtml(`<a href="x">'&'</a>`)).toBe('&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;');
+  });
+});
+
+describe('the sender (EMAIL_FROM) as nodemailer reads it', () => {
+  const envelopeFrom = async (from: string) => {
+    const nodemailer = (await import('nodemailer')).default;
+    const info = await nodemailer
+      .createTransport({ streamTransport: true, buffer: true })
+      .sendMail({ from, to: 'someone@example.org', subject: 's', text: 't' });
+    return info.envelope.from;
+  };
+
+  it('a value wrapped in quotes, as pasted into Vercel, still sends from the real address', async () => {
+    const s = emailSettingsFrom({ ...mailjet, EMAIL_FROM: '"No Reply - Ashgrove Medical Group <no-reply@ashgrovemedicalgroup.app>"' });
+    expect(s?.from).toBe('No Reply - Ashgrove Medical Group <no-reply@ashgrovemedicalgroup.app>');
+    expect(await envelopeFrom(s!.from)).toBe('no-reply@ashgrovemedicalgroup.app');
+  });
+});
+
+describe('senderFrom', () => {
+  it('keeps a name and address, or a bare address, as written', () => {
+    expect(senderFrom('Practice <practice@example.org>')).toBe('Practice <practice@example.org>');
+    expect(senderFrom('"Smith, Jo" <jo@example.org>')).toBe('"Smith, Jo" <jo@example.org>');
+    expect(senderFrom('  practice@example.org ')).toBe('practice@example.org');
+  });
+
+  it('removes one pair of quotes around the whole value', () => {
+    expect(senderFrom('"Practice <practice@example.org>"')).toBe('Practice <practice@example.org>');
+    expect(senderFrom("'practice@example.org'")).toBe('practice@example.org');
+  });
+
+  it('refuses anything that is not a sender, so email stays off instead of sending from a made-up address', () => {
+    for (const bad of ['', 'Practice', 'Practice <>', 'Practice <not an address>', '<a@b.c> <d@e.f>', 'practice@example', '"Practice" practice@example.org']) {
+      expect(senderFrom(bad), bad).toBeNull();
+    }
+    expect(emailSettingsFrom({ ...mailjet, EMAIL_FROM: 'No Reply' })).toBeNull();
+  });
+});
+
+describe('emailSettingsProblem', () => {
+  it('says nothing when email is not set up at all, or is set up correctly', () => {
+    expect(emailSettingsProblem({})).toBeNull();
+    expect(emailSettingsProblem(mailjet)).toBeNull();
+    expect(emailSettingsProblem({ ...mailjet, EMAIL_FROM: '"Practice <practice@example.org>"' })).toBeNull();
+  });
+
+  it('names what is wrong once the relay login is set', () => {
+    expect(emailSettingsProblem({ ...mailjet, SMTP_PASSWORD: '' })).toMatch(/SMTP_PASSWORD/);
+    expect(emailSettingsProblem({ ...mailjet, EMAIL_FROM: undefined })).toMatch(/EMAIL_FROM is not set/);
+    expect(emailSettingsProblem({ ...mailjet, EMAIL_FROM: 'No Reply' })).toMatch(/EMAIL_FROM is not a sender/);
+    expect(emailSettingsProblem({ ...mailjet, APP_URL: undefined })).toMatch(/APP_URL/);
+    expect(emailSettingsProblem({ ...mailjet, SMTP_PORT: 'abc' })).toMatch(/SMTP_PORT/);
   });
 });

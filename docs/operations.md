@@ -141,10 +141,12 @@ Optional. Without it, managers copy each invitation link and pass it on themselv
    | `APP_URL` | the site's own address, for example `https://calls.your-practice.example`. Optional on Vercel: production then uses the project's production domain and a preview its branch address. |
    | `SMTP_HOST`, `SMTP_PORT` | leave unset for Mailjet (`in-v3.mailjet.com`, port 587 with STARTTLS required). Port 465 uses TLS from the start. |
 
-   Email is switched on only when `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` and a site address are all present. The privacy notice then names Mailjet as a processor.
+   Type each value without quotes: Vercel keeps quotes as part of the value. (A pair of quotes around the whole of `EMAIL_FROM` is ignored, because `"Name <address>"` would otherwise send from a made-up address.) Email is switched on only when `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` and a site address are all present and readable. The privacy notice then names Mailjet as a processor. If the relay login is set but something else is missing or unreadable, the function log says `Invitation email is switched off:` and why.
 4. Invite yourself (a second address) from the Team page. Check the email arrives, the link opens `/invite/...` on the right site, and Settings, **Recent changes** says "Emailed the invitation to ...".
 
 If sending fails the invitation is still made, the page says the email could not be sent and shows the link to pass on by hand, and the function log has `Invitation email failed` with the SMTP error code (never the link). Check the keys, that the sender is verified in Mailjet, and Mailjet's own sending log.
+
+If the page says the invitation was emailed (and **Recent changes** says "Emailed the invitation to ...") but Mailjet shows nothing, Mailjet accepted the message and then did not send it. Check that `EMAIL_FROM` is exactly one sender with no extra quotes inside it, that its address or domain is validated in Mailjet under the account or sub-account the API key belongs to, and the inbox of the Mailjet account for an "Unknown sender" alert.
 
 ## 8. Controlling cost
 

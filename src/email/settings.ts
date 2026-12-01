@@ -60,11 +60,42 @@ export function appUrlFrom(env: EmailEnv): string | null {
   return host ? `https://${host}` : null;
 }
 
+const ADDRESS = /^[^\s<>@"]+@[^\s<>@"]+\.[^\s<>@"]+$/;
+
+/**
+ * The sender as the mail library needs it, `Name <address>` or a bare address, or null if it is not
+ * one. One pair of quotes around the whole value is removed: Vercel keeps quotes typed into a value
+ * (a `.env` file drops them), and `"Name <address>"` would otherwise be read as a name with no
+ * address, so the message would go out from a made-up address and never be delivered.
+ */
+export function senderFrom(raw: string | undefined): string | null {
+  let value = raw?.trim() ?? '';
+  const wrapped = value.length >= 2 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")));
+  if (wrapped) value = value.slice(1, -1).trim();
+  const named = /^(.*?)\s*<([^<>]*)>$/.exec(value);
+  if (named) return ADDRESS.test(named[2].trim()) && !named[1].includes('<') ? value : null;
+  return ADDRESS.test(value) ? value : null;
+}
+
+/**
+ * Why email is off although the relay login is set, for the server log; null when nothing is wrong
+ * or when email has not been set up at all.
+ */
+export function emailSettingsProblem(env: EmailEnv): string | null {
+  if (!env.SMTP_USER?.trim()) return null;
+  if (!env.SMTP_PASSWORD?.trim()) return 'SMTP_PASSWORD is not set.';
+  if (!env.EMAIL_FROM?.trim()) return 'EMAIL_FROM is not set.';
+  if (!senderFrom(env.EMAIL_FROM)) return 'EMAIL_FROM is not a sender like Name <name@example.org> or name@example.org.';
+  if (!appUrlFrom(env)) return 'APP_URL is not set or is not a web address, and this is not a Vercel production or preview deployment.';
+  if (!emailSettingsFrom(env)) return 'SMTP_PORT is not a port number.';
+  return null;
+}
+
 /** The settings, or null when email is not set up (any of the required values is missing or invalid). */
 export function emailSettingsFrom(env: EmailEnv): EmailSettings | null {
   const user = env.SMTP_USER?.trim();
   const password = env.SMTP_PASSWORD?.trim();
-  const from = env.EMAIL_FROM?.trim();
+  const from = senderFrom(env.EMAIL_FROM);
   const appUrl = appUrlFrom(env);
   if (!user || !password || !from || !appUrl) return null;
   const rawPort = env.SMTP_PORT?.trim();
