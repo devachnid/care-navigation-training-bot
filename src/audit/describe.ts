@@ -56,6 +56,8 @@ export function describeAudit(e: AuditEntryFacts): string {
       return e.detail?.kind === 'reset'
         ? `Cancelled the password reset link for ${invitee}`
         : `Cancelled the invitation for ${invitee}`;
+    case 'invitation.emailed':
+      return `Emailed the invitation to ${invitee}`;
     case 'invitation.accepted':
       return `Accepted the invitation and joined as ${roleWord(e.detail?.role)}`;
     case 'reset_link.created':

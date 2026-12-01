@@ -4,6 +4,7 @@ import { listPendingInvitations, type PendingInvitation } from '@/auth/invitatio
 import { listMembers, type Member } from '@/practices/dal';
 import { listTeamStats, type TeamStats } from '@/practices/team-dal';
 import { Button, DataTable, PageHeader, Section, Tag } from '@/ui';
+import { emailEnabled } from '@/email/send';
 import { requireAbility } from '@/app/_lib/guard';
 import { formatDate, formatDateTime } from '@/app/_lib/dates';
 import { roleLabel } from '@/app/_lib/labels';
@@ -24,6 +25,7 @@ const NO_CALLS: Omit<TeamStats, 'userId'> = { calls: 0, lastCallAt: null, averag
 
 export default async function TeamPage() {
   const actor = await requireAbility('team.manage');
+  const canEmail = emailEnabled();
   const [members, stats, pending] = await Promise.all([listMembers(actor), listTeamStats(actor), listPendingInvitations(actor)]);
   const byUser = new Map(stats.map(s => [s.userId, s]));
   const rows: Row[] = members.map(m => ({ ...m, stats: byUser.get(m.userId) }));
@@ -153,9 +155,13 @@ export default async function TeamPage() {
       <div id="invite" className={styles.invite}>
         <Section
           title="Invite someone"
-          description="You will get a link to pass on yourself. This service does not send email."
+          description={
+            canEmail
+              ? 'We email them a link to join. You will see the link too, in case you need to pass it on another way.'
+              : 'You will get a link to pass on yourself. This service does not send email.'
+          }
         >
-          <InviteForm />
+          <InviteForm canEmail={canEmail} />
         </Section>
       </div>
     </>

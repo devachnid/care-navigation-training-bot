@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { emailEnabled } from '@/email/send';
 import { PageHeader } from '@/ui';
 import styles from './privacy.module.css';
 
@@ -12,6 +13,8 @@ function Confirm({ children }: { children: ReactNode }) {
 }
 
 export default function PrivacyPage() {
+  // Mailjet is only a processor when this service has been set up to email invitations.
+  const sendsEmail = emailEnabled();
   return (
     <>
       <PageHeader title="Privacy notice" lead="What this training tool keeps about you, who can see it, and who to ask about it." />
@@ -85,6 +88,12 @@ export default function PrivacyPage() {
               <strong>OpenAI</strong> provides the realtime voice model that plays the caller, and <strong>Anthropic</strong> provides the
               Claude model that writes your debrief. Both are reached through <strong>Vercel AI Gateway</strong>.
             </li>
+            {sendsEmail && (
+              <li>
+                <strong>Mailjet</strong> sends invitation emails. For each one it receives your name and email address, the name of your
+                practice, the name of the person who invited you, and the invitation link.
+              </li>
+            )}
           </ul>
           <p>
             This means the audio of your call, and then the text of the transcript, are sent to those providers so they can process them.
@@ -96,6 +105,12 @@ export default function PrivacyPage() {
               Where Neon stores the database, where OpenAI, Anthropic and Vercel AI Gateway process data (inside or outside the UK), and
               whether they keep it or use it to train models.
             </Confirm>
+            {sendsEmail && (
+              <>
+                {' '}
+                <Confirm>Where Mailjet processes invitation emails and how long it keeps its record of each one.</Confirm>
+              </>
+            )}
           </p>
           <p>
             <Confirm>The name of the organisation that runs this service, and its contact address.</Confirm>

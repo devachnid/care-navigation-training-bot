@@ -16,6 +16,7 @@ import {
   createResetLinkFromCommandLine,
   listPendingInvitations,
   lookupInvitation,
+  recordInvitationEmailed,
   revokeInvitation,
   type InvitationLink,
 } from './invitations';
@@ -279,6 +280,39 @@ describe('invitations', () => {
     if (!r2.ok) throw new Error(r2.error);
     await getDb().update(invitations).set({ createdBy: null }).where(eq(invitations.id, r2.invitationId));
     expect((await acceptInvitation({ token: r2.token, password: NEW_PASSWORD, privacyAccepted: true })).ok).toBe(true);
+  });
+
+  it("an admin's invitation says which practice it is for, for the email", async () => {
+    const { practiceId } = await makePractice('Named For Email Practice');
+    const r = await createManagerInvitation(await platformAdmin(), practiceId, { email: fresh(), name: 'Named Manager' });
+    expect(r).toMatchObject({ ok: true, practiceName: 'Named For Email Practice' });
+  });
+
+  it('records that an invitation was emailed, only for whoever made it and only while it can be used', async () => {
+    const { practiceId, manager } = await makePractice('Emailed Practice');
+    const other = await makePractice('Other Emailing Practice');
+    const emailed = async () =>
+      (await listAuditEntries(manager.actor, 50)).filter(e => e.summary.startsWith('Emailed the invitation')).map(e => e.summary);
+
+    const link = await invite(manager, { name: 'Gareth Bowen' });
+    await recordInvitationEmailed(manager.actor, link.invitationId);
+    expect(await emailed()).toEqual(['Emailed the invitation to Gareth Bowen']);
+
+    // Someone else, a cancelled invitation, or nonsense: nothing is recorded.
+    await recordInvitationEmailed(other.manager.actor, link.invitationId);
+    const cancelled = await invite(manager, { name: 'Cancelled Person' });
+    await revokeInvitation(manager.actor, cancelled.invitationId);
+    await recordInvitationEmailed(manager.actor, cancelled.invitationId);
+    await recordInvitationEmailed(manager.actor, 'not-a-uuid');
+    expect(await emailed()).toHaveLength(1);
+    expect((await listAuditEntries(other.manager.actor, 50)).map(e => e.summary).join('|')).not.toMatch(/Emailed/);
+
+    // A platform admin's invitation shows in the practice's list too.
+    const admin = await platformAdmin();
+    const r = await createManagerInvitation(admin, practiceId, { email: fresh(), name: 'Admin Invitee' });
+    if (!r.ok) throw new Error(r.error);
+    await recordInvitationEmailed(admin, r.invitationId);
+    expect(await emailed()).toContain('Emailed the invitation to Admin Invitee');
   });
 
   it('validates the input', async () => {

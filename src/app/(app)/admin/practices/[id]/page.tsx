@@ -7,6 +7,7 @@ import {
   listPracticePeople,
 } from '@/admin/dal';
 import { Alert, ConfirmButton, DataTable, PageHeader, Section, Tag } from '@/ui';
+import { emailEnabled } from '@/email/send';
 import { formatDate, formatDateTime } from '@/app/_lib/dates';
 import { requireAbility } from '@/app/_lib/guard';
 import { revokeInvitationAction, setSuspendedAction } from '../../actions';
@@ -93,7 +94,7 @@ export default async function AdminPracticePage({ params }: { params: Promise<{ 
       </Section>
 
       <Section title="Invite a manager" description="Use this for the practice's first manager, or to replace one who is locked out.">
-        <InviteForm practiceId={practice.id} />
+        <InviteForm practiceId={practice.id} canEmail={emailEnabled()} />
       </Section>
 
       <Section title="Waiting to join" description="Manager invitations that have not been used yet.">
