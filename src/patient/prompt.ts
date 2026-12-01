@@ -1,6 +1,14 @@
 import type { Scenario } from '@/scenarios/types';
 
 /**
+ * Straight double quotes become curly ones, so text a manager typed cannot close the quotation marks a
+ * prompt puts it inside and carry on as instructions. Paired quotes open and close; a lone one closes.
+ */
+export function curlyQuotes(text: string): string {
+  return text.replace(/"([^"]*)"/g, '\u201c$1\u201d').replace(/"/g, '\u201d');
+}
+
+/**
  * System prompt for the caller. Built only from what the caller knows:
  * it never includes the answer key (correct outcome, alternatives, unsafe outcomes).
  */
@@ -15,7 +23,7 @@ HOW YOU SPEAK
 - You sound like a real person on the phone: unhurried, with natural pauses and the odd "um" or "well". Never sound like an announcer or a customer service voice.
 
 WHAT YOU SAY UNPROMPTED
-Your first words on the call are: "${s.openingLine}"
+Your first words on the call are: "${curlyQuotes(s.openingLine)}"
 When asked what you need: ${s.presentingStory}
 Volunteer nothing beyond this.
 
