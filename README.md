@@ -16,7 +16,7 @@ Never put real patient details in a scenario, and tell trainees never to use any
 
 ## How it works
 
-1. Staff sign in with their own account. A manager invites them with a one-time link; there is no shared code.
+1. Staff sign in with their own account. A manager invites them with a one-time link, which the app can email to them through Mailjet if email is set up; there is no shared code.
 2. The trainee starts a call. The server stores a copy of the scenario as it is at that moment and mints a short-lived, single-use voice token. The AI Gateway key never reaches the browser.
 3. The browser opens a WebSocket to the voice model through Vercel AI Gateway. Audio goes directly between the browser and the model and is never stored. The caller speaks first, and both sides are transcribed as text.
 4. On hang-up the browser sends the transcript to the server, which checks it, saves it, and asks a separate text model to score it against the scenario's answer key and the seven-item rubric.
@@ -71,7 +71,7 @@ Set them in `.env.local` locally and in the Vercel project settings for deployme
 | Name | Required | What it does | Used in |
 |---|---|---|---|
 | `DATABASE_URL` | Required | Neon Postgres connection string (pooled). Production uses the Neon default branch; previews and local work use `preview`. | `src/db/client.ts`, `src/db/migrate.ts` (so also `db:seed` and `admin:reset-link`) |
-| `AI_GATEWAY_API_KEY` | Required | Vercel AI Gateway key, read by the AI SDK's gateway provider. Server only. Pays for the voice and debrief models. | voice token route `src/app/api/sessions/[sessionId]/token/route.ts`; debrief `src/debrief/assess.ts`; `evals/debrief/run.ts` checks it is set |
+| `AI_GATEWAY_API_KEY` | Required | Vercel AI Gateway key, read by the AI SDK's gateway provider. Server only. Pays for the voice and debrief models, and the voice samples in the scenario editor. | voice token routes `src/app/api/sessions/[sessionId]/token/route.ts` and `src/app/api/voice-preview/token/route.ts`; debrief `src/debrief/assess.ts`; `evals/debrief/run.ts` checks it is set |
 | `DEBRIEF_MODEL` | Required | Gateway model id of the text model that writes debriefs, for example `anthropic/claude-sonnet-5.5`. Without it every debrief fails. Change it only after running the evaluation set. | `src/debrief/run.ts`, `evals/debrief/run.ts` |
 | `SETUP_CODE` | Required for the first run only | One-time code for `/setup`. At least 20 characters, otherwise setup stays closed. It does nothing once any user exists; remove it afterwards. | `src/auth/setup.ts` |
 | `CRON_SECRET` | Required in production for transcript deletion | At least 20 random characters. Vercel sends it as `Authorization: Bearer ...` to the daily retention job. Without it the job answers 503 and nothing is deleted, whatever practices have chosen. | `src/app/api/cron/retention/route.ts` |
@@ -80,6 +80,11 @@ Set them in `.env.local` locally and in the Vercel project settings for deployme
 | `REALTIME_PROVIDER_OPTIONS` | Optional | JSON passed to the voice session as provider options. Invalid JSON is ignored with a warning. | `src/patient/session-config.ts` |
 | `MAX_CALL_SECONDS` | Optional | Length at which the call page hangs up, with a warning one minute before. Default `600`. A value that is not a positive whole number falls back to the default. | `src/sessions/dal.ts`, call page |
 | `DAILY_CALL_LIMIT` | Optional | Calls one person can start per day (Europe/London day, across all their practices). Default `25`. Same fallback rule. | `src/sessions/dal.ts` |
+| `SMTP_USER` | Optional, for invitation email | Mailjet API key (the SMTP relay username). Invitation email is on only when this, `SMTP_PASSWORD`, `EMAIL_FROM` and a site address are all set; otherwise managers pass links on themselves. See the runbook, section 7a. | `src/email/settings.ts` |
+| `SMTP_PASSWORD` | Optional, for invitation email | Mailjet secret key. Server only. | `src/email/settings.ts` |
+| `EMAIL_FROM` | Optional, for invitation email | The sender, verified in Mailjet, for example `Care Navigation Call Practice <training@your-practice.example>`. | `src/email/settings.ts` |
+| `APP_URL` | Optional | The site's own address for links in emails, for example `https://calls.your-practice.example`. On Vercel it defaults to the production domain (production) or the branch address (preview). Never taken from the request. | `src/email/settings.ts` |
+| `SMTP_HOST`, `SMTP_PORT` | Optional | Default `in-v3.mailjet.com` and `587` (STARTTLS required). Port `465` uses TLS from the start. | `src/email/settings.ts` |
 
 `ACCESS_CODE`, used by the proof of concept, is retired and does nothing.
 
@@ -128,7 +133,7 @@ The first three come from one choice inherited from the proof of concept: the tr
 
 1. **The browser reports the transcript.** A trainee who wanted to could submit a transcript they wrote. The server refuses a transcript that is too long to have been spoken in the time the call was connected, and gives the assessor the transcript as data, but neither stops a determined cheat. A manager can read the transcript behind any score.
 2. **The caller's prompt, including the hidden facts, is visible in the trainee's browser** to someone who opens developer tools. The answer key is not.
-3. **The server cannot end a voice session.** It limits how many voice tokens are issued (3 per call, 25 calls a day per person). The 10-minute hang-up is done by the page. Set a monthly budget on the AI Gateway key.
+3. **The server cannot end a voice session.** It limits how many voice tokens are issued (3 per call, 25 calls a day per person, 30 voice samples an hour per manager). The 10-minute hang-up is done by the page. Set a monthly budget on the AI Gateway key.
 
 Also:
 

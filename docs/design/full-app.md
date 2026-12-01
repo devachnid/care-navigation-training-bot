@@ -14,7 +14,7 @@ GP reception staff practise care-navigation phone calls against a simulated call
 - Transcripts that each practice can have deleted automatically after a period it chooses.
 - Limits on calls, voice tokens and debrief retries, and throttling on sign-in.
 
-Deliberately not in this version: Welsh language, billing, single sign-on, email sending, audio storage, assignments and deadlines. None of the design below blocks adding them.
+Deliberately not in this version: Welsh language, billing, single sign-on, audio storage, assignments and deadlines. None of the design below blocks adding them. Email is used for one thing only, and only when it is set up: sending an invitation link (see Invitations below).
 
 ## 2. People and what they can do
 
@@ -69,7 +69,7 @@ SQL names are snake_case; Drizzle properties are camelCase. All ids are `uuid` w
 
 **`auth_sessions`**: `id`, `token_hash` (unique; SHA-256 of the cookie token), `user_id` → users (cascade), `active_practice_id` → practices (set null), `created_at`, `expires_at`. Index on `user_id`.
 
-**`auth_throttle`**: `key` (text, primary key: `pair:<email>|<ip>`, `email:<email>`, `ip:<ip>` or `setup`), `count`, `window_started_at`. Rows whose window ended more than a day ago are deleted whenever an attempt is counted.
+**`auth_throttle`**: `key` (text, primary key: `pair:<email>|<ip>`, `email:<email>`, `ip:<ip>`, `setup`, or `voice-preview:<user id>` for the hourly voice sample allowance), `count`, `window_started_at`. Rows whose window ended more than a day ago are deleted whenever an attempt is counted.
 
 **`invitations`** (also used for password resets): `id`, `kind` (`'invite' | 'reset'`), `token_hash` (unique), `practice_id` → practices (the practice joined, for an invite; for a reset, the practice whose manager made it, and null when a platform admin or the command line made it), `email`, `name`, `role` (null for a reset), `can_approve_scenarios` (default false), `user_id` → users (the account a reset is for; null for an invite), `created_by` → users (null only for links made from the command line), `created_at`, `expires_at`, `used_at`, `revoked_at`. Check constraints: `kind` is one of the two, and an invite has a practice, a role and no user while a reset has a user and no role. Index on `practice_id`.
 
@@ -109,7 +109,7 @@ Migrations are in `drizzle/` (six so far, `0000` to `0005`), generated from `src
 
 ## 5. Sign-in
 
-Built in-house, small and fully tested, because the alternatives did not fit (no email sending, invitations for people with no account yet, no transactions). `src/auth/` holds all of it.
+Built in-house, small and fully tested, because the alternatives did not fit (no email-based sign-in or verification, invitations for people with no account yet, no transactions). `src/auth/` holds all of it.
 
 - **Passwords:** scrypt from `node:crypto` (N=2^17, r=8, p=1, 64-byte key, 16-byte random salt), stored as `scrypt$N$r$p$salt$hash` so parameters can change later. Hashes made with older parameters still verify and are replaced at the current cost on the next successful sign-in. Compared with `timingSafeEqual`. 12 to 128 characters; must not contain the user's email name or be on a short built-in list of obvious passwords.
 - **Sessions:** a 32-byte random token in an `httpOnly`, `sameSite=lax`, `secure` cookie (named `__Host-cn_session` in production, `cn_session` in development). Only its SHA-256 is stored. A session lasts 12 hours from sign-in and is not extended, because reception desktops are shared. A new token is issued on every sign-in. Expired sessions of a user are deleted when they next sign in. Changing a password deletes the user's other sessions; using a reset link deletes all of them.
@@ -118,7 +118,7 @@ Built in-house, small and fully tested, because the alternatives did not fit (no
 - **No user enumeration:** one message for unknown email, wrong password, disabled account. An unknown email still costs one scrypt.
 - **Cross-site requests:** server actions are origin-checked by Next. The two JSON route handlers check that `Origin` matches the request host (`src/auth/origin.ts`).
 - **First run:** `/setup` works only while `users` is empty and `SETUP_CODE` is set to at least 20 characters; otherwise the page is a 404. Attempts are throttled under one fixed key (`setup`: 5 in 15 minutes, all callers together), counted before the code is compared. The admin row is inserted by one statement guarded by an advisory lock and `NOT EXISTS (users)`, so two simultaneous setups cannot both succeed. It creates the platform admin, the first practice (with the library copied in as drafts) and that person's manager membership, and signs them in. Once any user exists the code does nothing, so it is one-time; it should be removed from the environment afterwards.
-- **Invitations:** a manager fills in name, email, role and whether the person can approve scenarios. The app shows a link, `/invite/<token>`, once; only the token's SHA-256 is stored. The manager passes it on however they like. It lasts 7 days. Rules as implemented (`src/auth/invitations.ts`):
+- **Invitations:** a manager fills in name, email, role and whether the person can approve scenarios. The app shows a link, `/invite/<token>`, once; only the token's SHA-256 is stored. The manager passes it on however they like. It lasts 7 days. When invitation email is set up (`SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM` and a site address; `src/email/`), the form also offers to email the link through the Mailjet SMTP relay, ticked by default. The server sends it straight after making the invitation, with the token in the email and nowhere else (not stored, not logged); the site address in the link comes from `APP_URL` or Vercel's own production or branch address, never from the request's Host header. A failed send leaves the invitation in place and the page shows the link as before. A sent email is recorded in the audit log (`invitation.emailed`). Reset links are never emailed. Rules as implemented (`src/auth/invitations.ts`):
   - Creating an invitation never adds anyone. It is refused only if that email is already in this practice (active or deactivated), and it says nothing about whether the email has an account elsewhere, so a manager learns nothing about other practices.
   - Making a new invitation for the same email and practice cancels any earlier unused one.
   - The invitee must tick the privacy notice. For a new email they set a password (12 to 128 characters, same rules as everywhere). If the email already has an account with a password, they enter that account's current password to join; it is checked like a sign-in (same throttle), never changed, and a wrong password does not use up the link.
@@ -152,17 +152,18 @@ export type Actor = {
 | Path | Who | What |
 |---|---|---|
 | `/sign-in`, `/invite/[token]`, `/setup`, `/privacy` | anyone | sign in; accept an invitation or reset a password; first-run setup; privacy notice |
-| `/` | member | scenarios available to you, with your attempts, best score and last result |
+| `/` | member | scenarios available to you, with your attempts, best score and last result; filters by difficulty, approved or draft (when there is a mix) and done or not tried yet, kept in the address (`?difficulty=&approval=&progress=`) |
 | `/call/[sessionId]` | the caller | the call |
 | `/debrief/[sessionId]` | the caller, or a manager of the practice | debrief and transcript; "report a problem with this debrief" |
 | `/history` | member | your calls |
 | `/account` | signed in | name, change password, switch practice |
 | `/team`, `/team/[userId]` | manager | staff, invitations, reset links, roles, deactivate; one person's calls |
 | `/reports`, `/reports/export` | manager | practice dashboard (including unsafe outcomes and reported debrief problems, which a manager marks as dealt with); CSV download |
-| `/scenarios`, `/scenarios/new`, `/scenarios/[id]` | manager or approver | list with approval state; write; edit, test, approve; add from library |
+| `/scenarios`, `/scenarios/new`, `/scenarios/[id]` | manager or approver | list with approval state; write (the editor uses the full page width; "Hear the … voice" plays the opening line in the chosen voice); edit, test, approve; add from library |
 | `/settings` | manager | practice name, draft scenarios on or off, transcript retention; "Recent changes" (the last 50 audit entries for the practice, worded as sentences) |
 | `/no-access` | signed in, no active practice | says access has ended; sign out |
 | `/api/sessions/[sessionId]/token`, `/api/sessions/[sessionId]/end` | the caller | mint a voice token; save the transcript and run the debrief (JSON, origin-checked) |
+| `/api/voice-preview/token` | manager or approver | mint a voice token for a voice sample in the scenario editor (JSON, origin-checked, 30 per person per hour) |
 | `/api/cron/retention` | Vercel cron only | deletes expired transcripts (section 9a) |
 | `/styleguide` | development only | component reference; a 404 in production |
 | `/admin`, `/admin/practices/[id]` | platform admin | practices, usage, add a practice, suspend or resume, invite or cancel a manager invitation, make a password reset link for anyone in the practice |
@@ -180,6 +181,7 @@ All are enforced on the server unless a line says the page does it. Numbers are 
 - A call under 20 seconds, or where the trainee never spoke, is a fail with a score of 0 and no debrief is run. The duration stored is the server's connected time, capped by the browser's figure.
 - **Transcript plausibility.** The browser reports the transcript, so for a connected call its length is checked against the server's clock: more than 30 characters for each second since `connected_at`, plus 600, is refused ("the transcript is longer than could have been said"), nothing is saved, and the call stays open. The browser's own duration is never used to allow more text. Other limits on the body: at most 400 turns, 4,000 characters a turn, 60,000 characters in all, a duration of at most 3,600 seconds. (A call connected before `connected_at` existed is judged from when it was created.)
 - A debrief run is attempted 3 times at most: the automatic one and two retries by the trainee. No retry is possible once the call's transcript has been deleted. The debrief model is asked for two or three strengths and improvements; the schema accepts up to eight of each so a long answer does not fail the debrief, and the code keeps the first three.
+- Voice samples in the scenario editor: 30 per person per hour, counted in `auth_throttle` under `voice-preview:<user id>` before a token is minted; each token lives 60 seconds. The page closes the connection once the line has played, or after 30 seconds.
 - Sign-in throttling, and the setup throttle: section 5.
 - Transcript retention: section 9a.
 
