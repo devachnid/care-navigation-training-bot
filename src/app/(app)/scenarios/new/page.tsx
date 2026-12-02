@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Section, PageHeader } from '@/ui';
 import { requireAbility } from '@/app/_lib/guard';
 import { ScenarioForm } from '../scenario-form';
@@ -17,7 +18,12 @@ export default async function NewScenarioPage() {
       <PageHeader
         back={{ href: '/scenarios', label: 'All scenarios' }}
         title="Write a new scenario"
-        lead="A new scenario starts as a draft. You can try it straight away; staff see it once a clinician has approved it."
+        lead={
+          <>
+            A new scenario starts as a draft. You can try it straight away; staff see it once a clinician has approved it. New to
+            this? Read the <Link href="/scenarios/guide">guide to writing scenarios</Link>.
+          </>
+        }
       />
       <Section title="The scenario" description="Only managers and clinicians can see the answer key.">
         <ScenarioForm initialValues={{ voice: 'coral' }} approved={false} voiceModel={process.env.REALTIME_MODEL || 'openai/gpt-realtime-2.1'} />

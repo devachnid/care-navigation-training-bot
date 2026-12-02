@@ -159,6 +159,7 @@ export type Actor = {
 | `/account` | signed in | name, change password, switch practice |
 | `/team`, `/team/[userId]` | manager | staff, invitations, reset links, roles, deactivate; one person's calls |
 | `/reports`, `/reports/export` | manager | practice dashboard (including unsafe outcomes and reported debrief problems, which a manager marks as dealt with); CSV download |
+| `/scenarios/guide` | manager or approver | guide for clinicians writing scenarios: how each part shapes the call and the score, a worked example, testing and a checklist. The rubric table is read from `src/debrief/rubric.ts`; the rest is static text that describes `src/patient/prompt.ts`, `src/debrief/prompt.ts` and `src/debrief/assess.ts`, so update it when they change |
 | `/scenarios`, `/scenarios/new`, `/scenarios/[id]` | manager or approver | list with approval state; write (the editor uses the full page width; "Hear the … voice" plays the opening line in the chosen voice); edit, test, approve; add from library |
 | `/settings` | manager | practice name, draft scenarios on or off, transcript retention; "Recent changes" (the last 50 audit entries for the practice, worded as sentences) |
 | `/no-access` | signed in, no active practice | says access has ended; sign out |
