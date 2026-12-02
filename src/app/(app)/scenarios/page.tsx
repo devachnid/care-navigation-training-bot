@@ -42,9 +42,14 @@ export default async function ScenariosPage() {
         title="Scenarios"
         lead="A scenario is one simulated phone call. Choose one to read it, change it, try it or approve it."
         actions={
-          <Button href="/scenarios/new" size="large">
-            Write a new scenario
-          </Button>
+          <>
+            <Button href="/scenarios/guide" variant="secondary" size="large">
+              Guide to writing scenarios
+            </Button>
+            <Button href="/scenarios/new" size="large">
+              Write a new scenario
+            </Button>
+          </>
         }
       />
 

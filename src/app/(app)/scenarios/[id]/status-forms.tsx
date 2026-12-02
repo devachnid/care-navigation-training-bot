@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState, useEffect, useRef } from 'react';
 import { Alert, Button, Card, Checkbox, ErrorSummary, Section, SubmitButton } from '@/ui';
 import { initialFormState, summaryItems } from '@/app/_lib/form';
@@ -77,7 +78,10 @@ export function ApprovalPanel({
       description="A clinician checks the scenario, and especially its answer key, against your practice’s own protocols."
     >
       <Card>
-        <p className={styles.note}>Version last saved {savedAt}. Read the answer key below before you approve.</p>
+        <p className={styles.note}>
+          Version last saved {savedAt}. Read the answer key below before you approve, and go through the{' '}
+          <Link href="/scenarios/guide#testing">checklist in the guide</Link>.
+        </p>
         <form action={action} noValidate className={forms.form}>
           <ErrorSummary errors={summaryItems(state)} focusToken={state} />
           <input type="hidden" name="scenarioId" value={scenarioId} />

@@ -112,6 +112,7 @@ const ROUTES: Row[] = [
   // Scenarios: managers and approvers.
   { method: 'GET', path: '/scenarios', expect: managersAndApprovers() },
   { method: 'GET', path: '/scenarios/new', expect: managersAndApprovers() },
+  { method: 'GET', path: '/scenarios/guide', expect: managersAndApprovers() },
   { method: 'GET', path: '/scenarios/{scenarioId}', expect: managersAndApprovers({ otherManager: NOT_FOUND, admin: NOT_FOUND }), note: 'a scenario of practice A' },
   { method: 'GET', path: `/scenarios/${MISSING}`, expect: managersAndApprovers({ otherManager: NOT_FOUND, admin: NOT_FOUND, manager: NOT_FOUND, clinician: NOT_FOUND }) },
 
@@ -120,7 +121,7 @@ const ROUTES: Row[] = [
   { method: 'GET', path: '/admin/practices/{practiceId}', expect: rule(NOT_FOUND, { anon: SIGN_IN, admin: PAGE }) },
   { method: 'GET', path: `/admin/practices/${MISSING}`, expect: rule(NOT_FOUND, { anon: SIGN_IN }) },
 
-  // The two JSON routes. Answers are statuses. The call is finished, so nothing is changed or minted.
+  // The call's two JSON routes. Answers are statuses. The call is finished, so nothing is changed or minted.
   { method: 'POST', path: '/api/sessions/{callId}/token', expect: rule(NOT_FOUND, { anon: status(401), trainee: status(409) }), note: '409: the caller’s own call has ended' },
   { method: 'POST', path: '/api/sessions/{callId}/end', body: END_BODY(), expect: rule(NOT_FOUND, { anon: status(401), trainee: status(200) }), note: '200: the caller’s own call, already ended, is left alone' },
   { method: 'POST', path: '/api/sessions/{callId}/token', headers: { Origin: 'https://not-this-site.example' }, expect: rule(status(403)), note: 'another site cannot post' },
@@ -128,6 +129,10 @@ const ROUTES: Row[] = [
   { method: 'POST', path: `/api/sessions/${MISSING}/token`, expect: rule(NOT_FOUND, { anon: status(401) }) },
   { method: 'GET', path: '/api/sessions/{callId}/token', expect: rule(status(405)), note: 'POST only' },
   { method: 'GET', path: '/api/sessions/{callId}/end', expect: rule(status(405)), note: 'POST only' },
+  // The voice sample in the scenario editor. A same-origin POST from a manager or approver would mint a real
+  // voice token, so only answers that never reach the gateway are asked for here.
+  { method: 'POST', path: '/api/voice-preview/token', headers: { Origin: 'https://not-this-site.example' }, expect: rule(status(403)), note: 'another site cannot post' },
+  { method: 'GET', path: '/api/voice-preview/token', expect: rule(status(405)), note: 'POST only' },
 
   // The daily transcript-deletion job. The only way in is the secret, whoever you are signed in as.
   // (The answer with the right secret is tested in 11-retention.spec.ts: it deletes expired transcripts.)

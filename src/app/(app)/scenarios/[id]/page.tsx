@@ -127,7 +127,12 @@ export default async function ScenarioPage(props: PageProps<'/scenarios/[id]'>) 
 
       <Section
         title="Edit this scenario"
-        description="Everything here, including the answer key, can only be seen by managers and clinicians."
+        description={
+          <>
+            Everything here, including the answer key, can only be seen by managers and clinicians. The{' '}
+            <Link href="/scenarios/guide">guide to writing scenarios</Link> explains each part and how it affects the score.
+          </>
+        }
       >
         <ScenarioForm
           scenarioId={scenario.id}
