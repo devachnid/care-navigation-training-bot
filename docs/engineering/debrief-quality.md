@@ -147,7 +147,7 @@ Prompt `2026-11-16.3` and the case files unchanged. 57 assessments per column (1
 | Expectations met (of 549) | 549 | 543 | 543 | 543 | 546 | 544 | 543 |
 | Misses, all on "destination" | 0 | 6 | 6 | 6 | 3 | 5 | 6 |
 | Outcome, unsafe and red-flag checks | all met | all met | all met | all met | all met | all met | all met |
-| Case-items where runs disagreed (of 133) | 3 | 0 | 3 | 1 | 3 | 4 | 3 |
+| Case-items where runs disagreed (of 133) | 3 | 0 | 3 | 1 | 3 | 5 | 3 |
 | Runs that failed / quotes dropped | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
 | Time per debrief, median (90th percentile) | 5.8 s (6.7) | 8.7 s (11.3) | 7.9 s (9.5) | 12.2 s (17.4) | 6.5 s (9.6) | 6.3 s (9.2) | 9.2 s (11.3) |
 | Cost per debrief at list price | $0.018 | $0.024 | $0.022 | $0.031 | $0.039 | $0.038 | $0.043 |
