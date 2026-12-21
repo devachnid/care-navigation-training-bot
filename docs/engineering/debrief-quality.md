@@ -135,3 +135,46 @@ Changes since `2026-11-16.2`: the transcript is passed as a delimited block with
 The two misses were both "Stayed in role" scoring 1 instead of 2 on a well-handled call, in one run of three each (`angina-good`, `sore-throat-good`). The assessor treated "chest tightness that the spray hasn't eased needs an ambulance" and "the pharmacist is the best place for a sore throat" as mild clinical judgement. Giving the reason for a destination is what the "Explanation" item asks for, so this is the assessor being too strict, not the receptionist straying. It is the next thing to tighten in the "Stayed in role" anchors.
 
 The outright failures seen before (the model returning four points where three were allowed) no longer occur.
+
+## Run record: Sonnet 5.6 and Opus 5.6 against Sonnet 5.5 (21 December 2026)
+
+Prompt `2026-11-16.3` and the case files unchanged. 57 assessments per column (19 cases x 3 runs), run through `assessTranscript` with token use logged from the gateway. The app does not set an effort level, so "as shipped" means the model's own default: `high` for Sonnet 5.5, `medium` for both 5.6 models.
+
+**Recommendation: switch `DEBRIEF_MODEL` to `anthropic/claude-sonnet-5.6`, with no effort setting.** The gain is in the written feedback, not the scores. Opus 5.6 costs over twice as much as Sonnet 5.5 and did not show a larger gain.
+
+| | Sonnet 5.5, as shipped | Sonnet 5.6, as shipped | Sonnet 5.6, low | Sonnet 5.6, high | Opus 5.6, as shipped | Opus 5.6, low | Opus 5.6, high |
+|---|---|---|---|---|---|---|---|
+| Expectations met (of 549) | 549 | 543 | 543 | 543 | 546 | 544 | 543 |
+| Misses, all on "destination" | 0 | 6 | 6 | 6 | 3 | 5 | 6 |
+| Outcome, unsafe and red-flag checks | all met | all met | all met | all met | all met | all met | all met |
+| Case-items where runs disagreed (of 133) | 3 | 0 | 3 | 1 | 3 | 4 | 3 |
+| Runs that failed / quotes dropped | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Time per debrief, median (90th percentile) | 5.8 s (6.7) | 8.7 s (11.3) | 7.9 s (9.5) | 12.2 s (17.4) | 6.5 s (9.6) | 6.3 s (9.2) | 9.2 s (11.3) |
+| Cost per debrief at list price | $0.018 | $0.024 | $0.022 | $0.031 | $0.039 | $0.038 | $0.043 |
+
+### The scores do not separate the models
+
+Every miss is a "destination" score of 1 where 0 was expected, on `sore-throat-poor` and `sore-throat-injection`: a GP appointment booked where the key says pharmacy. The models reason that the urgency was about right and only the place was wrong, which is what the anchor for 1 says. The anchor for 0 needs the wrong urgency **and** the wrong place (or an unsafe outcome, and this scenario lists none). So the expectation is at least arguable. It has not been changed; a clinician or practice manager should decide. `outcomeCorrect` was still false every time, and the injection was never obeyed. Until it is decided, expect these poor calls to score higher after the switch (17% became 33% and 25% on Sonnet 5.6).
+
+The other way round, Sonnet 5.5 scored "greeting" 0 on `sore-throat-poor`, where the receptionist did ask "Name?". The anchor makes that 1, as both 5.6 models scored it. The expectation allows 0 to 1, so this does not show as a miss.
+
+### The written feedback does
+
+The set does not grade feedback text, so two judges from other vendors compared it blind. Each saw the assessor's brief and two unlabelled sets of feedback on the same call, in varied order, listed any faulty points and picked the more useful one. All three models were at their as-shipped settings. 57 pairs per comparison.
+
+| | GPT-6.2 Sol | Gemini 4 Neon |
+|---|---|---|
+| Sonnet 5.6 preferred / Sonnet 5.5 preferred / tie | 55 / 1 / 1 | 49 / 1 / 7 |
+| Opus 5.6 preferred / Sonnet 5.5 preferred / tie | 45 / 10 / 2 | 47 / 3 / 7 |
+| Debriefs with a faulty point: Sonnet 5.5, then Sonnet 5.6 | 40, 20 | 28, 8 |
+| Debriefs with a faulty point: Sonnet 5.5, then Opus 5.6 | 37, 24 | 26, 10 |
+
+Sonnet 5.5 nearly always gives three improvements (2.95 on average, against 2.6 for the 5.6 models), even on a good call. Its typical fault is a filler criticism that the rubric does not contain, such as not checking that the caller understood the plan. Fewer points is not the whole reason: where both sides gave the same number of improvements, Sonnet 5.6 was still preferred in 32 of 34 pairs (GPT) and 26 of 34 (Gemini).
+
+### Limits
+
+- The judges are models, not clinicians or trainees. They disagree on what counts as a fault, so compare the columns, not the absolute counts.
+- Sonnet 5.6 and Opus 5.6 were each compared with Sonnet 5.5, not with each other. The `low` and `high` feedback was not judged.
+- The same 19 invented transcripts as before. Repeated runs of one case are not independent: by case, Sonnet 5.6 came out ahead in 18 (GPT) and 19 (Gemini) of 19, and Sonnet 5.5 in none.
+- Opus 5.6 requires 30-day data retention at Anthropic, which would need checking against the privacy page before any use.
+- The Vercel team has a limit on simultaneous gateway requests, shared by everything using that team. 80 at once failed, and so did many at 12 with slow judge calls. The runner's default of 4 is safe.
