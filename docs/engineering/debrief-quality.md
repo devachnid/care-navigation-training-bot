@@ -140,7 +140,7 @@ The outright failures seen before (the model returning four points where three w
 
 Prompt `2026-11-16.3` and the case files unchanged. 57 assessments per column (19 cases x 3 runs), run through `assessTranscript` with token use logged from the gateway. The app does not set an effort level, so "as shipped" means the model's own default: `high` for Sonnet 5.5, `medium` for both 5.6 models.
 
-**Recommendation: switch `DEBRIEF_MODEL` to `anthropic/claude-sonnet-5.6`, with no effort setting.** The gain is in the written feedback, not the scores. Opus 5.6 costs over twice as much as Sonnet 5.5 and did not show a larger gain.
+**Recommendation: switch `DEBRIEF_MODEL` to `anthropic/claude-sonnet-5.6`, with no effort setting.** The gain is in the written feedback, not the scores. Opus 5.6 costs over twice as much as Sonnet 5.5 and did not show a larger gain. **Done:** production and preview were switched on 21 December 2026.
 
 | | Sonnet 5.5, as shipped | Sonnet 5.6, as shipped | Sonnet 5.6, low | Sonnet 5.6, high | Opus 5.6, as shipped | Opus 5.6, low | Opus 5.6, high |
 |---|---|---|---|---|---|---|---|

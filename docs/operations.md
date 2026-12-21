@@ -13,7 +13,7 @@ You need: the Vercel project, the Neon project, the Vercel AI Gateway, and a che
    |---|---|---|
    | `DATABASE_URL` | production branch, pooled connection string | `preview` branch, pooled connection string |
    | `AI_GATEWAY_API_KEY` | a key with a monthly budget (section 8) | a separate key with a small budget |
-   | `DEBRIEF_MODEL` | for example `anthropic/claude-sonnet-5.5` | same |
+   | `DEBRIEF_MODEL` | for example `anthropic/claude-sonnet-5.6` | same |
    | `REALTIME_MODEL` | optional, defaults to `openai/gpt-realtime-2.1` | same |
    | `SETUP_CODE` | 20 or more random characters, for the first run only | not needed |
    | `CRON_SECRET` | 20 or more random characters | not needed (the job runs only in production) |
