@@ -49,6 +49,7 @@ Each model scored the same two scenario 3 transcripts (chest pain missed, and ha
 - Both Anthropic models at first suggested advice outside the answer key ("stay seated", "don't drive yourself"). The debrief prompt now forbids improvements that are not in the rubric or answer key; in three re-runs none appeared.
 - Scores vary between runs. The same good call scored 79% and 86% on consecutive Sonnet runs, differing on whether "checks who is calling and for whom" was met. Treat a score as a guide, not a measurement.
 - This is two transcripts from one scenario.
+- **Re-run on 21 December 2026** with Sonnet 5.6 and Opus 5.6, on the full evaluation set: see the run record in [`debrief-quality.md`](debrief-quality.md). It recommends moving to `anthropic/claude-sonnet-5.6`.
 
 ## Can the caller's instructions be set on the server? (15 November 2026)
 
